@@ -36,6 +36,8 @@ export type FlightPlan = {
   crewName: string;
   languages: AnnouncementLang[];
   scenario: string;
+  gate: string;
+  delayMin: number;
   services: {
     meal: boolean;
     drinks: boolean;
@@ -81,6 +83,8 @@ export type Passenger = {
   connectionCity: string | null;
   satisfaction: number;
   mood: string;
+  cabin: "Affaires" | "Économie";
+  reaction: string;
 };
 
 export type Announcement = {
@@ -133,5 +137,6 @@ export type LiveState = {
   summary: string | null;
   weatherOrigin: Weather | null;
   weatherDest: Weather | null;
+  track: Array<{ lat: number; lon: number }>;
   updatedAt: number;
 };

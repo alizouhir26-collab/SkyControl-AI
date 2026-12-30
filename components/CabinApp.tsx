@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AIRLINES } from "@/lib/airlines";
 import { AIRPORTS, POIS, airportOrFallback } from "@/lib/airports";
 import { announcementsForPhase, defaultPlan, specialAnnouncement } from "@/lib/announcements";
-import { playPaChime, pickVoice, voiceLang } from "@/lib/audio";
+import { playPaChime, pickVoice, speakText, startCabinAmbience, stopCabinAmbience, voiceLang } from "@/lib/audio";
+import { SeatMap } from "@/components/SeatMap";
 import { localCrewReply } from "@/lib/crew";
 import { demoDurationSeconds, demoProgress, demoTelemetry, phaseAtDemoTime } from "@/lib/demo";
 import { formatMinutes, uid } from "@/lib/format";
@@ -79,6 +81,10 @@ export function CabinApp() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [msfsConnected, setMsfsConnected] = useState(false);
   const [minimal, setMinimal] = useState(false);
+  const [track, setTrack] = useState<Array<{ lat: number; lon: number }>>([]);
+  const [selectedPax, setSelectedPax] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
 
   const elapsedRef = useRef(0);
   const phaseRef = useRef<PhaseId>("boarding");
@@ -97,11 +103,13 @@ export function CabinApp() {
 
   const satisfaction = useMemo(() => averageSatisfaction(passengers), [passengers]);
   const remainingNm = distanceNm(telemetry.lat, telemetry.lon, plan.destLat, plan.destLon);
-  const progress = running || finished
-    ? mode === "demo"
-      ? demoProgress(elapsedRef.current)
-      : Math.max(0, Math.min(1, 1 - remainingNm / Math.max(1, distanceNm(plan.originLat, plan.originLon, plan.destLat, plan.destLon))))
-    : 0;
+  const progress = finished
+    ? 1
+    : running
+      ? mode === "demo"
+        ? demoProgress(elapsedRef.current)
+        : Math.max(0, Math.min(1, 1 - remainingNm / Math.max(1, distanceNm(plan.originLat, plan.originLon, plan.destLat, plan.destLon))))
+      : 0;
 
   useEffect(() => {
     setHistory(readHistory());
@@ -169,7 +177,9 @@ export function CabinApp() {
       next.status = "done";
       speakingRef.current = false;
       setAnnouncements((prev) => prev.map((a) => (a.id === next.id ? { ...a, status: "done" } : a)));
-      log("announcement", `${next.speaker === "captain" ? "Commandant" : "Cabine"} · ${next.title}`);
+      if (next.lang === "fr" || next.lang === planRef.current.languages[0]) {
+        log("announcement", `${next.speaker === "captain" ? "Commandant" : "Cabine"} · ${PHASE_LABEL_FR[next.phase]}`);
+      }
       pump();
     };
     if (!utter || !window.speechSynthesis) {
@@ -226,7 +236,7 @@ export function CabinApp() {
           plan: planRef.current,
           satisfaction: sat,
           landingText: report.feedback,
-          events: events.slice(-8).map((e) => e.text),
+          events: events.filter((e) => e.kind === "passenger" || e.kind === "landing").slice(-4).map((e) => e.text),
         }),
       });
       const data = (await res.json()) as { summary?: string };
@@ -262,6 +272,9 @@ export function CabinApp() {
     setRunning(true);
     setFinished(false);
     setPhase("boarding");
+    setTrack([{ lat: plan.originLat, lon: plan.originLon }]);
+    setSelectedPax(null);
+    startCabinAmbience();
     setAnnouncements([]);
     setEvents([]);
     setChat([]);
@@ -269,7 +282,7 @@ export function CabinApp() {
     setLanding(null);
     setSummary(null);
     setMinimal(false);
-    const pax = generatePassengers(plan);
+    const pax = generatePassengers(plan, 54);
     setPassengers(pax);
     setTelemetry(mode === "demo" ? demoTelemetry(plan, 0) : emptyTelemetry(plan));
     log("system", mode === "demo" ? "Vol de démonstration démarré." : "En attente de la télémétrie MSFS 2024.");
@@ -300,6 +313,11 @@ export function CabinApp() {
       elapsedRef.current += 0.25 * speed;
       const tel = demoTelemetry(planRef.current, elapsedRef.current);
       setTelemetry(tel);
+      setTrack((prev) => {
+        const last = prev[prev.length - 1];
+        if (last && Math.abs(last.lat - tel.lat) < 0.01 && Math.abs(last.lon - tel.lon) < 0.01) return prev;
+        return [...prev, { lat: tel.lat, lon: tel.lon }].slice(-240);
+      });
       if (!tel.onGround) lastVs.current = tel.verticalSpeedFpm;
       const { phase: demoPhase } = phaseAtDemoTime(elapsedRef.current);
       if (demoPhase !== phaseRef.current) enterPhase(demoPhase);
@@ -344,6 +362,7 @@ export function CabinApp() {
         if (!data.telemetry) return;
         const tel = data.telemetry;
         setTelemetry(tel);
+        setTrack((prev) => [...prev, { lat: tel.lat, lon: tel.lon }].slice(-240));
         if (!tel.onGround) lastVs.current = tel.verticalSpeedFpm;
         const detected = detectPhase(phaseRef.current, tel, planRef.current.cruiseAltFt);
         if (detected !== phaseRef.current) enterPhase(detected);
@@ -382,15 +401,20 @@ export function CabinApp() {
       satisfaction,
       progress,
       distanceRemainingNm: remainingNm,
-      eteRemainingMin: Math.max(0, plan.eteMinutes * (1 - progress)),
+      eteRemainingMin: finished
+        ? 0
+        : telemetry.onGround && PHASE_ORDER.indexOf(phase) < PHASE_ORDER.indexOf("takeoff")
+          ? plan.eteMinutes
+          : Math.max(0, Math.round(plan.eteMinutes * (remainingNm / Math.max(1, distanceNm(plan.originLat, plan.originLon, plan.destLat, plan.destLon))))),
       landing,
       summary,
       weatherOrigin,
       weatherDest,
+      track,
       updatedAt: Date.now(),
     };
     saveLive(live);
-  }, [running, finished, mode, plan, phase, telemetry, passengers, announcements, events, chat, satisfaction, progress, remainingNm, landing, summary, weatherOrigin, weatherDest]);
+  }, [running, finished, mode, plan, phase, telemetry, passengers, announcements, events, chat, satisfaction, progress, remainingNm, landing, summary, weatherOrigin, weatherDest, track]);
 
   async function importSimbrief() {
     setBusy(true);
@@ -426,8 +450,8 @@ export function CabinApp() {
     }
   }
 
-  async function sendChat() {
-    const message = draft.trim();
+  async function sendChat(spoken?: string) {
+    const message = (spoken ?? draft).trim();
     if (!message || !running) return;
     setDraft("");
     setChat((c) => [...c, { id: uid("chat"), role: "captain", text: message, at: Date.now() }]);
@@ -448,6 +472,7 @@ export function CabinApp() {
       action = localCrewReply(message, plan, phaseRef.current);
     }
     setChat((c) => [...c, { id: uid("chat"), role: "crew", text: action.text, at: Date.now() }]);
+    speakText(action.text, "fr");
     log("crew", action.text);
     if (action.type === "announce") {
       enqueue(specialAnnouncement(action.key, phase, ctx()));
@@ -470,6 +495,80 @@ export function CabinApp() {
     if (message.toLowerCase().includes("minimal") || message.toLowerCase().includes("discret")) setMinimal(true);
   }
 
+  function applyPreset(code: string, flightNumber: string) {
+    const preset = AIRLINES.find((a) => a.code === code && a.flightNumber === flightNumber);
+    if (!preset) return;
+    const origin = airportOrFallback(preset.origin);
+    const dest = airportOrFallback(preset.dest);
+    const nm = distanceNm(origin.lat, origin.lon, dest.lat, dest.lon);
+    setWeatherDest(null);
+    setWeatherOrigin(null);
+    setPlan((p) => ({
+      ...p,
+      airline: preset.name,
+      airlineCode: preset.code,
+      aircraft: preset.aircraft,
+      flightNumber: preset.flightNumber,
+      originIcao: origin.icao,
+      originCity: origin.cityFr,
+      originLat: origin.lat,
+      originLon: origin.lon,
+      destIcao: dest.icao,
+      destCity: dest.cityFr,
+      destLat: dest.lat,
+      destLon: dest.lon,
+      cruiseAltFt: nm > 1800 ? 37000 : nm > 350 ? 34000 : 24000,
+      eteMinutes: Math.max(35, Math.round((nm / 420) * 60) + 20),
+      source: "manual",
+    }));
+  }
+
+  function startListen() {
+    const Speech = (window as unknown as { SpeechRecognition?: new () => {
+      lang: string;
+      interimResults: boolean;
+      onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    }; webkitSpeechRecognition?: new () => {
+      lang: string;
+      interimResults: boolean;
+      onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    } }).SpeechRecognition
+      || (window as unknown as { webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+      } }).webkitSpeechRecognition;
+    if (!Speech) {
+      setError("La reconnaissance vocale n'est pas disponible dans ce navigateur. Utilisez le champ texte.");
+      return;
+    }
+    const rec = new Speech();
+    rec.lang = "fr-FR";
+    rec.interimResults = false;
+    rec.onresult = (event) => {
+      const said = event.results[0]?.[0]?.transcript?.trim();
+      if (said) void sendChat(said);
+    };
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
+  }
+
+  function stopListen() {
+    recognitionRef.current?.stop();
+    setListening(false);
+  }
+
   function toggleLang(lang: AnnouncementLang) {
     setPlan((p) => {
       const has = p.languages.includes(lang);
@@ -479,29 +578,34 @@ export function CabinApp() {
   }
 
   const showLive = running || finished;
+  const selected = passengers.find((p) => p.id === selectedPax) || null;
 
   return (
     <main className="app">
       <header className="topbar">
         <div className="brand">
-          <strong>SKYCONTROL CABIN</strong>
-          <span>Équipage IA · MSFS 2024</span>
+          <strong>SKYCONTROL</strong>
+          <span>Console cabine</span>
         </div>
         <nav className="nav">
-          <a href="/boarding" target="_blank" rel="noreferrer">Écran porte</a>
-          <a href="/ife" target="_blank" rel="noreferrer">Carte IFE</a>
+          <a href="/">Accueil</a>
+          <a href="/boarding" target="_blank" rel="noreferrer">Porte</a>
+          <a href="/ife" target="_blank" rel="noreferrer">IFE</a>
+          <a href="/companion" target="_blank" rel="noreferrer">Mobile</a>
         </nav>
       </header>
-
-      <div className="banner">
-        Mode démo prêt tout de suite. Pour un vol réel, lancez MSFS 2024 et le pont SimConnect sur le même PC, puis choisissez « MSFS 2024 ».
-        Les annonces utilisent la synthèse vocale du navigateur. Sans clé OpenAI, l&apos;équipage répond avec le moteur local.
-      </div>
 
       {!showLive ? (
         <section className="grid prep">
           <div className="panel">
             <h2>Préparer le vol</h2>
+            <div className="presets">
+              {AIRLINES.map((a) => (
+                <button key={`${a.code}${a.flightNumber}`} className={plan.airlineCode === a.code && plan.flightNumber === a.flightNumber ? "primary" : "chip"} type="button" onClick={() => applyPreset(a.code, a.flightNumber)}>
+                  {a.code} {a.flightNumber} · {a.dest}
+                </button>
+              ))}
+            </div>
             <div className="row">
               <label>Compagnie<input value={plan.airline} onChange={(e) => setPlan({ ...plan, airline: e.target.value })} /></label>
               <label>Code<input value={plan.airlineCode} onChange={(e) => setPlan({ ...plan, airlineCode: e.target.value.toUpperCase() })} /></label>
@@ -519,6 +623,8 @@ export function CabinApp() {
               </label>
               <label>Commandant<input value={plan.captainName} onChange={(e) => setPlan({ ...plan, captainName: e.target.value })} /></label>
               <label>Chef de cabine<input value={plan.crewName} onChange={(e) => setPlan({ ...plan, crewName: e.target.value })} /></label>
+              <label>Porte<input value={plan.gate} onChange={(e) => setPlan({ ...plan, gate: e.target.value.toUpperCase() })} /></label>
+              <label>Retard (min)<input type="number" min={0} max={180} value={plan.delayMin} onChange={(e) => setPlan({ ...plan, delayMin: Number(e.target.value) || 0 })} /></label>
             </div>
             <div style={{ marginTop: 12 }}>
               <span className="muted">Langues d&apos;annonce (3 max)</span>
@@ -583,6 +689,20 @@ export function CabinApp() {
           </div>
         </section>
       ) : (
+        <>
+        {finished ? (
+          <section className="debrief">
+            <p className="eyebrow">Débrief de vol</p>
+            <h2>{plan.airlineCode} {plan.flightNumber} · {plan.originCity} → {plan.destCity}</h2>
+            <div className="scoreline">
+              <div><b>{satisfaction}</b><div className="muted">Satisfaction</div></div>
+              <div><b>{landing?.grade || "—"}</b><div className="muted">Toucher {landing ? `${Math.round(Math.abs(landing.verticalSpeedFpm))} ft/min` : ""}</div></div>
+              <div><b>{passengers.filter((p) => p.connecting).length}</b><div className="muted">Correspondances</div></div>
+            </div>
+            <p>{landing?.feedback}</p>
+            <p className="muted">{summary}</p>
+          </section>
+        ) : null}
         <section className="grid live">
           <aside className="panel">
             <h2>{plan.airlineCode} {plan.flightNumber}</h2>
@@ -615,11 +735,11 @@ export function CabinApp() {
                 queueRef.current = [];
                 speakingRef.current = false;
                 window.speechSynthesis?.cancel();
+                stopCabinAmbience();
                 clearLive();
               }}>Nouveau vol</button>
             </div>
-            {landing ? <p style={{ marginTop: 12 }}>{landing.feedback}</p> : null}
-            {summary ? <p className="muted">{summary}</p> : null}
+            {!finished && landing ? <p style={{ marginTop: 12 }}>{landing.feedback}</p> : null}
           </aside>
 
           <section className="panel">
@@ -654,22 +774,38 @@ export function CabinApp() {
                 </div>
               ))}
             </div>
+            <button
+              className={`ptt ${listening ? "hot" : ""}`}
+              type="button"
+              disabled={!running}
+              onMouseDown={startListen}
+              onMouseUp={stopListen}
+              onMouseLeave={() => listening && stopListen()}
+              onTouchStart={(e) => { e.preventDefault(); startListen(); }}
+              onTouchEnd={(e) => { e.preventDefault(); stopListen(); }}
+            >
+              {listening ? "Je vous écoute…" : "Maintenir pour parler"}
+            </button>
             <form className="composer" onSubmit={(e) => { e.preventDefault(); void sendChat(); }}>
               <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ex. annonce les turbulences" disabled={!running} />
               <button className="primary" type="submit" disabled={!running}>Envoyer</button>
             </form>
-            <h3 style={{ marginTop: 16 }}>Passagers</h3>
-            <div className="pax">
-              {passengers.map((p) => (
-                <div key={p.id} className="pax-row">
-                  <span>{p.seat}</span>
-                  <span>{p.name}<br /><small className="muted">{p.mood}{p.connecting ? ` · correspondance ${p.connectionCity}` : ""}</small></span>
-                  <span>{p.satisfaction}</span>
-                </div>
-              ))}
-            </div>
+            {error ? <p className="error">{error}</p> : null}
+            <h3 style={{ marginTop: 16 }}>Plan cabine</h3>
+            <SeatMap passengers={passengers} selectedId={selectedPax} onSelect={setSelectedPax} />
+            {selected ? (
+              <div className="pax-detail">
+                <b>{selected.name}</b> · {selected.seat} · {selected.cabin}
+                <div className="muted">{selected.nationality}, {selected.age} ans · peur {selected.fear}/100</div>
+                <div>{selected.mood} · {selected.satisfaction}/100</div>
+                <div className="muted">{selected.reaction}</div>
+              </div>
+            ) : (
+              <p className="muted">Touchez un siège pour lire la fiche passager.</p>
+            )}
           </aside>
         </section>
+        </>
       )}
     </main>
   );

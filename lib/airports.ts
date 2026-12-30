@@ -35,6 +35,22 @@ export const AIRPORTS: Record<string, Airport> = {
   EDDF: { icao: "EDDF", city: "Frankfurt", cityFr: "Francfort", lat: 50.0379, lon: 8.5622 },
   EHAM: { icao: "EHAM", city: "Amsterdam", cityFr: "Amsterdam", lat: 52.3105, lon: 4.7683 },
   LSGG: { icao: "LSGG", city: "Geneva", cityFr: "Genève", lat: 46.2381, lon: 6.1089 },
+  GMME: { icao: "GMME", city: "Rabat", cityFr: "Rabat", lat: 34.0515, lon: -6.7515 },
+  GMAD: { icao: "GMAD", city: "Agadir", cityFr: "Agadir", lat: 30.325, lon: -9.4131 },
+  GMMW: { icao: "GMMW", city: "Nador", cityFr: "Nador", lat: 34.9888, lon: -3.0282 },
+  DAAG: { icao: "DAAG", city: "Algiers", cityFr: "Alger", lat: 36.691, lon: 3.2154 },
+  DTTA: { icao: "DTTA", city: "Tunis", cityFr: "Tunis", lat: 36.851, lon: 10.2272 },
+  HECA: { icao: "HECA", city: "Cairo", cityFr: "Le Caire", lat: 30.1219, lon: 31.4056 },
+  GOBD: { icao: "GOBD", city: "Dakar", cityFr: "Dakar", lat: 14.67, lon: -17.0733 },
+  LEMG: { icao: "LEMG", city: "Malaga", cityFr: "Malaga", lat: 36.6749, lon: -4.4991 },
+  LPPR: { icao: "LPPR", city: "Porto", cityFr: "Porto", lat: 41.2481, lon: -8.6814 },
+  EBBR: { icao: "EBBR", city: "Brussels", cityFr: "Bruxelles", lat: 50.9014, lon: 4.4844 },
+  LSZH: { icao: "LSZH", city: "Zurich", cityFr: "Zurich", lat: 47.4647, lon: 8.5492 },
+  LOWW: { icao: "LOWW", city: "Vienna", cityFr: "Vienne", lat: 48.1103, lon: 16.5697 },
+  LTFM: { icao: "LTFM", city: "Istanbul", cityFr: "Istanbul", lat: 41.2753, lon: 28.7519 },
+  CYUL: { icao: "CYUL", city: "Montreal", cityFr: "Montréal", lat: 45.4706, lon: -73.7408 },
+  KLAX: { icao: "KLAX", city: "Los Angeles", cityFr: "Los Angeles", lat: 33.9416, lon: -118.4085 },
+  VHHH: { icao: "VHHH", city: "Hong Kong", cityFr: "Hong Kong", lat: 22.308, lon: 113.9185 },
 };
 
 export const POIS: Poi[] = [
@@ -50,6 +66,10 @@ export const POIS: Poi[] = [
   { name: "Tangier", nameFr: "Tanger", lat: 35.7595, lon: -5.834, radiusNm: 30 },
   { name: "Rabat", nameFr: "Rabat", lat: 34.0209, lon: -6.8416, radiusNm: 25 },
   { name: "the English Channel", nameFr: "la Manche", lat: 50.2, lon: 0.5, radiusNm: 40 },
+  { name: "the Sahara", nameFr: "le Sahara", lat: 26.0, lon: -2.0, radiusNm: 80 },
+  { name: "the Alps", nameFr: "les Alpes", lat: 45.83, lon: 6.86, radiusNm: 45 },
+  { name: "Mont Blanc", nameFr: "le mont Blanc", lat: 45.8326, lon: 6.8652, radiusNm: 28 },
+  { name: "the Nile delta", nameFr: "le delta du Nil", lat: 31.0, lon: 31.2, radiusNm: 40 },
 ];
 
 export function airportOrFallback(icao: string, city?: string, lat?: number, lon?: number): Airport {

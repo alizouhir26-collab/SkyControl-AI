@@ -1,21 +1,22 @@
 # SkyControl Cabin
 
-Cabine virtuelle pour **Microsoft Flight Simulator 2024**, dans l'esprit d'un équipage de cabine IA : annonces, passagers, services, dialogue avec le commandant, écran de porte et carte de vol.
+Cabine virtuelle pour **Microsoft Flight Simulator 2024** : annonces, passagers, services, dialogue vocal avec le commandant, écran de porte, carte IFE, compagnon mobile et débrief d'atterrissage.
 
-SkyControl est un projet original. Il n'est pas affilié à Cabby ni à FlyingArt.
+SkyControl est un projet original.
 
 ## Ce que fait l'application
 
-- Préparation de vol : compagnie, appareil, villes, langues, services, consigne de scénario
+- Accueil produit, puis console de préparation
+- Préréglages de compagnies, porte, retard, langues, services, consigne de scénario
 - Import du dernier plan **SimBrief**
 - Météo **METAR** réelle au départ et à l'arrivée
 - Phases de vol, de l'embarquement à l'arrivée
 - Annonces commandant et cabine, lues par la synthèse vocale du navigateur
-- Passagers avec peur de voler, correspondances et score de satisfaction
+- Plan cabine : siège, classe, peur de voler, correspondance, humeur et satisfaction
 - Réactions aux turbulences, au roulage et à l'atterrissage
-- Dialogue texte avec le chef de cabine
-- Écran de porte et carte IFE dans un second onglet
-- Résumé de fin de vol et historique local
+- Dialogue texte ou bouton **Maintenir pour parler**
+- Écran de porte en trois styles, carte IFE avec continents et trace du vol, compagnon mobile
+- Débrief de fin de vol et historique local
 - Mode démo immédiat, et mode **MSFS 2024** via un pont SimConnect
 
 Sans clé OpenAI, les annonces et les réponses d'équipage sont produites par le moteur local, à partir du plan de vol et de la météo. Avec `OPENAI_API_KEY`, les réponses et le résumé peuvent être reformulés par le modèle.
@@ -27,7 +28,7 @@ npm install
 npm run dev
 ```
 
-Ouvrez [http://127.0.0.1:43123](http://127.0.0.1:43123).
+Ouvrez [http://127.0.0.1:43123](http://127.0.0.1:43123), puis **Ouvrir la console**.
 
 Le mode **Démo** simule un vol Casablanca → Marrakech. La vitesse 2× ou 4× raccourcit la démonstration.
 

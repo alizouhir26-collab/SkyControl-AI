@@ -69,6 +69,8 @@ export function generatePassengers(plan: FlightPlan, count = 36): Passenger[] {
       connectionCity: connecting ? connections[Math.floor(rand() * connections.length)] : null,
       satisfaction: Math.round(78 + rand() * 16),
       mood: fear > 70 ? "inquiet" : "calme",
+      cabin: row <= 4 ? "Affaires" : "Économie",
+      reaction: connecting ? `Correspondance vers ${connections[Math.floor(rand() * connections.length)]}` : "Installé, ceinture attachée",
     });
   }
   return passengers;
@@ -121,10 +123,20 @@ export function applyFlightStress(
     if (!input.turbulence && !input.hardTaxi && typeof input.landingFpm !== "number" && p.satisfaction < 96) {
       delta += 0;
     }
+    const reaction = input.turbulence
+      ? mood === "anxieux" ? "A demandé à être rassuré" : "A bouclé sa ceinture"
+      : input.hardTaxi
+        ? "S'impatiente pendant le roulage"
+        : input.serviceDone
+          ? "A pris le service cabine"
+          : typeof input.landingFpm === "number"
+            ? mood === "soulagé" ? "A salué l'atterrissage" : "A commenté le toucher"
+            : p.reaction;
     return {
       ...p,
       satisfaction: clamp(Math.round(p.satisfaction + delta), 8, 100),
       mood,
+      reaction,
     };
   });
 }

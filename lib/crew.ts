@@ -84,7 +84,7 @@ export function buildSummary(input: {
   landingText: string;
   events: string[];
 }): string {
-  const highlights = input.events.slice(-6).join(" ");
+  const highlights = input.events.slice(-6).join(" · ");
   return [
     `Vol ${input.plan.airlineCode} ${input.plan.flightNumber} de ${input.plan.originCity} à ${input.plan.destCity} à bord du ${input.plan.aircraft}.`,
     `Satisfaction moyenne des passagers : ${input.satisfaction} sur 100.`,

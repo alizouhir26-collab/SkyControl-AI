@@ -1,0 +1,9 @@
+{
+  "name": "skycontrol-msfs-bridge",
+  "private": true,
+  "type": "module",
+  "description": "Pont SimConnect entre Microsoft Flight Simulator 2024 et SkyControl Cabin",
+  "dependencies": {
+    "node-simconnect": "^4.2.1"
+  }
+}

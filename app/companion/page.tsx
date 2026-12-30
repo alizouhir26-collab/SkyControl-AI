@@ -43,10 +43,11 @@ export default function CompanionPage() {
             <p className="muted">{PHASE_LABEL_FR[live.phase]} · porte {live.plan.gate}</p>
             <div className="kpis">
               <div className="kpi"><b>{Math.round(live.telemetry.altitudeFt)}</b><span>ft</span></div>
+              <div className="kpi"><b>{Math.round(live.telemetry.heading)}°</b><span>cap</span></div>
               <div className="kpi"><b>{live.satisfaction}</b><span>satisfaction</span></div>
-              <div className="kpi"><b>{Math.round(live.distanceRemainingNm)}</b><span>NM</span></div>
               <div className="kpi"><b>{Math.round(live.eteRemainingMin)}</b><span>min</span></div>
             </div>
+            <p className="muted">{live.boardingLabel || PHASE_LABEL_FR[live.phase]} · service {live.serviceProgress ?? 0}%</p>
           </section>
           <section className="panel">
             <h3>Dernière annonce</h3>
@@ -55,6 +56,7 @@ export default function CompanionPage() {
           <section className="panel">
             <h3>Cabine</h3>
             <p className="muted">{live.passengers.filter((p) => p.mood === "anxieux" || p.mood === "inquiet").length} passagers inquiets</p>
+            {live.callBell ? <p>Sonnette {live.callBell.seat} · {live.callBell.name}</p> : <p className="muted">Aucune sonnette en cours.</p>}
             <p>{live.summary || live.landing?.feedback || "Le débrief apparaîtra à l'arrivée."}</p>
           </section>
         </>

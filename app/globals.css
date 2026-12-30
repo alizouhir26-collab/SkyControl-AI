@@ -80,6 +80,7 @@ a { color: var(--cyan); }
 .live { grid-template-columns: 290px minmax(0, 1.2fr) 340px; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+input[type="range"] { accent-color: var(--gold); }
 input, select, textarea {
   background: #08141c;
   border: 1px solid var(--line);
@@ -170,7 +171,16 @@ textarea { min-height: 84px; resize: vertical; }
 .ticker { display: flex; gap: 18px; flex-wrap: wrap; color: var(--gold-2); }
 .map-stage { position: relative; flex: 1; min-height: 62vh; }
 .world-canvas { width: 100%; height: 100%; display: block; }
-.ife-caption { padding: 14px 20px 22px; color: #d5dee4; }
+.ife-caption { padding: 14px 28px 28px 56px; color: #d5dee4; }
+.ife-caption small { color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase; }
+.ife-caption p { margin: 6px 0 0; }
+.audio-deck { display: grid; gap: 8px; margin-bottom: 12px; }
+.audio-deck label { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+.audio-deck input[type="range"] { width: 58%; }
+.service-line { display: flex; justify-content: space-between; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.bell { margin-top: 12px; padding: 10px; border-radius: 14px; border: 1px solid rgba(224, 138, 120, 0.45); display: grid; gap: 6px; }
+.delay-banner { display: inline-block; margin-top: 8px; padding: 8px 12px; border-radius: 999px; background: rgba(224, 138, 120, 0.16); color: #f0c2b6; }
+.board.light .delay-banner { color: #8a3b2c; background: rgba(138, 59, 44, 0.1); }
 .map-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
 
 .companion { padding: 18px; }

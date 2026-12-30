@@ -50,15 +50,19 @@ export default function BoardingPage() {
               {item.label}
             </button>
           ))}
+          <button className="ghost" type="button" onClick={() => void document.documentElement.requestFullscreen?.()}>
+            Plein écran
+          </button>
         </div>
         <div className="board-card">
           <div className="muted">{plan ? plan.airline.toUpperCase() : "SKYCONTROL"} · PORTE {plan?.gate || "—"}</div>
           <h1>{plan ? `${plan.airlineCode} ${plan.flightNumber}` : "—"}</h1>
           <div className="dest">{plan ? plan.destCity : "En attente du vol"}</div>
           <p>{plan ? `${plan.originCity} → ${plan.destCity} · ${plan.aircraft}` : "Démarrez un vol dans la console SkyControl."}</p>
+          {plan && plan.delayMin > 0 ? <p className="delay-banner">Retard estimé · {plan.delayMin} min</p> : null}
           <div className="board-meta">
             <div><span>STATUT</span><b>{status}</b></div>
-            <div><span>PORTE</span><b>{plan?.gate || "—"}</b></div>
+            <div><span>APPEL</span><b>{active && live ? live.boardingLabel || status : "—"}</b></div>
             <div><span>HEURE</span><b>{now || "—"}</b></div>
             <div><span>RETARD</span><b>{plan ? `${plan.delayMin} min` : "—"}</b></div>
           </div>

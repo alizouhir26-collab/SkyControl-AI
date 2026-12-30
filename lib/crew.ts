@@ -3,12 +3,23 @@ import { PHASE_LABEL_FR } from "./phases";
 
 export type CrewAction =
   | { type: "reply"; text: string }
-  | { type: "announce"; key: "turbulence" | "service"; text: string }
+  | { type: "announce"; key: "turbulence" | "service" | "passenger" | "delay"; text: string; pa?: string }
   | { type: "cancel"; match: string; text: string }
   | { type: "refuse"; text: string };
 
 function includesAny(text: string, words: string[]): boolean {
   return words.some((w) => text.includes(w));
+}
+
+export function cabinMessage(raw: string): string {
+  let text = raw.trim();
+  text = text.replace(/^(merci de\s+)?(faire\s+)?(une\s+)?annonce\s+(aux\s+)?passagers\s*(que\s+|:\s*)?/i, "");
+  text = text.replace(/^(dis|dites)\s+(aux\s+)?passagers\s*(que\s+)?/i, "");
+  text = text.trim();
+  if (!text) text = raw.trim();
+  text = text.charAt(0).toUpperCase() + text.slice(1);
+  if (!/[.!?…]$/.test(text)) text += ".";
+  return text;
 }
 
 export function localCrewReply(
@@ -58,10 +69,27 @@ export function localCrewReply(
     };
   }
 
-  if (includesAny(text, ["passager", "passagers", "mesdames", "ladies"])) {
+  if (includesAny(text, ["passager", "passagers", "mesdames", "ladies", "annonce aux"])) {
+    return {
+      type: "announce",
+      key: "passenger",
+      pa: cabinMessage(raw),
+      text: `Bien reçu, je passe votre message en cabine.`,
+    };
+  }
+
+  if (includesAny(text, ["retard", "delay", "en retard"])) {
+    return {
+      type: "announce",
+      key: "delay",
+      text: `Compris, j'informe la cabine du retard et je garde les passagers assis.`,
+    };
+  }
+
+  if (includesAny(text, ["sonnette", "appel", "call bell", "siège"])) {
     return {
       type: "reply",
-      text: `Je transmets aux passagers : « ${raw.trim()} ». L'annonce part après votre message.`,
+      text: `Je m'en occupe, commandant. Un membre d'équipage va au siège demandé.`,
     };
   }
 

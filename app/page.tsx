@@ -37,11 +37,11 @@ export default function HomePage() {
       <section id="produit" className="feature-grid">
         <article>
           <h2>Dispatch</h2>
-          <p>Compagnie, porte, langues, services et import SimBrief. La météo METAR entre dans les annonces de croisière et de descente.</p>
+          <p>Compagnie, porte, retard, langues, services et import SimBrief. La préparation est mémorisée pour le vol suivant.</p>
         </article>
         <article>
           <h2>Cabine vivante</h2>
-          <p>Chaque passager a un siège, une peur de voler, parfois une correspondance. Le roulage, les turbulences et le toucher changent leur humeur.</p>
+          <p>Sièges, sonnettes, groupes d'embarquement et service. Le roulage, les turbulences et le toucher changent l'humeur de la cabine.</p>
         </article>
         <article>
           <h2>Parler à l&apos;équipage</h2>
@@ -63,7 +63,7 @@ export default function HomePage() {
           </article>
           <article>
             <h3>Carte IFE</h3>
-            <p>Route, trace réellement parcourue, avion et ligne jour/nuit pour l&apos;écran passagers.</p>
+            <p>Villes, cap, heure d&apos;arrivée estimée, trace du vol et ligne jour/nuit.</p>
             <a href="/ife" target="_blank" rel="noreferrer">Ouvrir la carte</a>
           </article>
           <article>

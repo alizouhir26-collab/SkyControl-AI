@@ -1,4 +1,5 @@
 import { greetingAr, greetingEn, greetingEs, greetingFr, speakableFlightNumber, uid } from "./format";
+import { translateCabinMessage } from "./translatePa";
 import type { Announcement, AnnouncementLang, FlightPlan, PhaseId, Weather } from "./types";
 
 type Ctx = {
@@ -336,6 +337,50 @@ function textFor(
         text: `نمر بمنطقة اضطرابات. يرجى الجلوس وربط الأحزمة.`,
       },
     },
+    gate: {
+      fr: {
+        speaker: "crew",
+        title: "Porte",
+        text: `Bienvenue à bord du vol ${f.flight}, à destination de ${f.dest}. Votre porte d'embarquement est ${ctx.plan.gate}. Merci de vérifier votre numéro de siège.`,
+      },
+      en: {
+        speaker: "crew",
+        title: "Gate",
+        text: `Welcome aboard flight ${f.flight} to ${f.dest}. Your boarding gate is ${ctx.plan.gate}. Please check your seat number.`,
+      },
+      es: {
+        speaker: "crew",
+        title: "Puerta",
+        text: `Bienvenidos al vuelo ${f.flight} con destino ${f.dest}. La puerta de embarque es ${ctx.plan.gate}.`,
+      },
+      ar: {
+        speaker: "crew",
+        title: "البوابة",
+        text: `مرحبا بكم على متن الرحلة ${f.flight} إلى ${f.dest}. بوابة الصعود هي ${ctx.plan.gate}.`,
+      },
+    },
+    delay: {
+      fr: {
+        speaker: "captain",
+        title: "Retard",
+        text: `Ici le commandant. Nous avons un retard d'environ ${ctx.plan.delayMin > 0 ? `${ctx.plan.delayMin} minutes` : "quelques minutes"}. Merci de rester assis et de garder vos ceintures accessibles. Nous vous tiendrons informés.`,
+      },
+      en: {
+        speaker: "captain",
+        title: "Delay",
+        text: `This is the captain. We have a delay of about ${ctx.plan.delayMin > 0 ? `${ctx.plan.delayMin} minutes` : "a few minutes"}. Please remain seated. We will keep you informed.`,
+      },
+      es: {
+        speaker: "captain",
+        title: "Retraso",
+        text: `Tenemos un retraso de unos ${ctx.plan.delayMin > 0 ? ctx.plan.delayMin : "unos"} minutos. Permanezcan sentados.`,
+      },
+      ar: {
+        speaker: "captain",
+        title: "تأخير",
+        text: `لدينا تأخير بحوالي ${ctx.plan.delayMin > 0 ? ctx.plan.delayMin : "بضع"} دقيقة. يرجى البقاء جالسين.`,
+      },
+    },
   };
 
   const entry = table[key]?.[lang] || table[key]?.fr;
@@ -372,7 +417,9 @@ const PHASE_KEYS: Partial<Record<PhaseId, string[]>> = {
 };
 
 export function announcementsForPhase(phase: PhaseId, ctx: Ctx): Announcement[] {
-  const keys = PHASE_KEYS[phase] || [];
+  const keys = [...(PHASE_KEYS[phase] || [])];
+  if (phase === "boarding") keys.unshift("gate");
+  if (phase === "boarding" && ctx.plan.delayMin > 0) keys.push("delay");
   const out: Announcement[] = [];
   for (const key of keys) {
     for (const lang of ctx.plan.languages) {
@@ -393,7 +440,7 @@ export function announcementsForPhase(phase: PhaseId, ctx: Ctx): Announcement[] 
 }
 
 export function specialAnnouncement(
-  key: "turbulence" | "poi" | "service",
+  key: "turbulence" | "poi" | "service" | "delay",
   phase: PhaseId,
   ctx: Ctx,
 ): Announcement[] {
@@ -412,6 +459,24 @@ export function specialAnnouncement(
     });
   }
   return out;
+}
+
+export function passengerAnnouncement(text: string, phase: PhaseId, plan: FlightPlan): Announcement[] {
+  return plan.languages.map((lang) => ({
+    id: uid("ann"),
+    phase,
+    speaker: "crew" as const,
+    lang,
+    title: lang === "fr" ? "Message du commandant" : "Captain message",
+    text: lang === "fr"
+      ? `Mesdames et messieurs, un message de notre commandant de bord. ${text}`
+      : lang === "en"
+        ? `Ladies and gentlemen, a message from your captain. ${translateCabinMessage(text, "en")}`
+        : lang === "es"
+          ? `Señoras y señores, un mensaje de su comandante. ${translateCabinMessage(text, "es")}`
+          : `سيداتي وسادتي، رسالة من قائد الطائرة. ${translateCabinMessage(text, "ar")}`,
+    status: "queued" as const,
+  }));
 }
 
 export function defaultPlan(): FlightPlan {

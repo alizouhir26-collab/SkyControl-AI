@@ -138,5 +138,10 @@ export type LiveState = {
   weatherOrigin: Weather | null;
   weatherDest: Weather | null;
   track: Array<{ lat: number; lon: number }>;
+  paused?: boolean;
+  muted?: boolean;
+  serviceProgress?: number;
+  boardingLabel?: string;
+  callBell?: { seat: string; name: string } | null;
   updatedAt: number;
 };

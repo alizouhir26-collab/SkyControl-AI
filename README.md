@@ -11,7 +11,8 @@ SkyControl est un projet original.
 - Import du dernier plan **SimBrief**
 - Météo **METAR** réelle au départ et à l'arrivée
 - Phases de vol, de l'embarquement à l'arrivée
-- Annonces commandant et cabine, lues par la synthèse vocale du navigateur
+- Annonces commandant et cabine, avec pause, muet, volume, choix de voix et passage de l'annonce
+- Appel par groupes à la porte, sonnettes passagers et progression du service
 - Plan cabine : siège, classe, peur de voler, correspondance, humeur et satisfaction
 - Réactions aux turbulences, au roulage et à l'atterrissage
 - Dialogue texte ou bouton **Maintenir pour parler**
@@ -19,7 +20,7 @@ SkyControl est un projet original.
 - Débrief de fin de vol et historique local
 - Mode démo immédiat, et mode **MSFS 2024** via un pont SimConnect
 
-Sans clé OpenAI, les annonces et les réponses d'équipage sont produites par le moteur local, à partir du plan de vol et de la météo. Avec `OPENAI_API_KEY`, les réponses et le résumé peuvent être reformulés par le modèle.
+Sans clé OpenAI, les annonces et les réponses d'équipage sont produites par le moteur local, à partir du plan de vol et de la météo. Avec `OPENAI_API_KEY`, les réponses, le résumé et la voix des annonces peuvent passer par le modèle. Sans cette clé, la synthèse vocale du navigateur reste utilisée.
 
 ## Lancer en local
 

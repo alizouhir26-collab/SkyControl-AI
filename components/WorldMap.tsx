@@ -46,6 +46,7 @@ export function WorldMap({
   follow,
   originLabel,
   destLabel,
+  heading = 0,
 }: {
   origin: Point;
   dest: Point;
@@ -54,6 +55,7 @@ export function WorldMap({
   follow: boolean;
   originLabel: string;
   destLabel: string;
+  heading?: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -152,14 +154,18 @@ export function WorldMap({
       mark(dest, destLabel, "#d4b483");
 
       const ac = project(plane.lat, plane.lon, w, h, view);
+      ctx.save();
+      ctx.translate(ac.x, ac.y);
+      ctx.rotate((heading * Math.PI) / 180);
       ctx.fillStyle = "#f0d7b0";
       ctx.beginPath();
-      ctx.moveTo(ac.x, ac.y - 9);
-      ctx.lineTo(ac.x + 6, ac.y + 7);
-      ctx.lineTo(ac.x, ac.y + 3);
-      ctx.lineTo(ac.x - 6, ac.y + 7);
+      ctx.moveTo(0, -10);
+      ctx.lineTo(7, 8);
+      ctx.lineTo(0, 3);
+      ctx.lineTo(-7, 8);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
     };
 
     void draw();
@@ -169,7 +175,7 @@ export function WorldMap({
       dead = true;
       window.removeEventListener("resize", onResize);
     };
-  }, [origin, dest, plane, track, follow, originLabel, destLabel]);
+  }, [origin, dest, plane, track, follow, originLabel, destLabel, heading]);
 
   return <canvas ref={ref} className="world-canvas" />;
 }

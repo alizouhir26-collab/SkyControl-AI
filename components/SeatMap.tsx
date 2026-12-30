@@ -15,10 +15,12 @@ export function SeatMap({
   passengers,
   selectedId,
   onSelect,
+  callSeat,
 }: {
   passengers: Passenger[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  callSeat?: string | null;
 }) {
   const bySeat = new Map(passengers.map((p) => [p.seat, p]));
   const rows = Math.max(8, ...passengers.map((p) => Number.parseInt(p.seat, 10) || 0));
@@ -35,7 +37,7 @@ export function SeatMap({
                 key={letter}
                 type="button"
                 className={`seat ${pax ? "" : "empty"}`}
-                style={{ background: seatColor(pax), outline: pax?.id === selectedId ? "2px solid #f3e2c4" : "none" }}
+                style={{ background: seatColor(pax), outline: pax?.seat === callSeat ? "2px solid #e08a78" : pax?.id === selectedId ? "2px solid #f3e2c4" : "none" }}
                 onClick={() => pax && onSelect(pax.id)}
                 title={pax ? `${pax.seat} ${pax.name}` : `${row}${letter}`}
               >
@@ -51,7 +53,7 @@ export function SeatMap({
                 key={letter}
                 type="button"
                 className={`seat ${pax ? "" : "empty"}`}
-                style={{ background: seatColor(pax), outline: pax?.id === selectedId ? "2px solid #f3e2c4" : "none" }}
+                style={{ background: seatColor(pax), outline: pax?.seat === callSeat ? "2px solid #e08a78" : pax?.id === selectedId ? "2px solid #f3e2c4" : "none" }}
                 onClick={() => pax && onSelect(pax.id)}
                 title={pax ? `${pax.seat} ${pax.name}` : `${row}${letter}`}
               >

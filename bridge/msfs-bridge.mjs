@@ -20,6 +20,10 @@ async function loadSimconnect() {
   }
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function post(telemetry) {
   return fetch(TARGET, {
     method: "POST",
@@ -38,8 +42,7 @@ async function connect(simconnect, protocol) {
   return open("SkyControl Cabin", protocol ?? Protocol.SunRise);
 }
 
-async function main() {
-  const simconnect = await loadSimconnect();
+async function runSession(simconnect) {
   const {
     Protocol,
     SimConnectPeriod,
@@ -110,17 +113,33 @@ async function main() {
     });
   });
 
-  handle.on("quit", () => {
-    console.log("MSFS s'est fermé.");
-    process.exit(0);
-  });
-  handle.on("close", () => {
-    console.log("Connexion SimConnect fermée.");
-    process.exit(0);
-  });
   handle.on("exception", (ex) => {
     console.error("Exception SimConnect", ex);
   });
+
+  await new Promise((resolve) => {
+    handle.on("quit", () => {
+      console.log("MSFS s'est fermé.");
+      resolve();
+    });
+    handle.on("close", () => {
+      console.log("Connexion SimConnect fermée.");
+      resolve();
+    });
+  });
+}
+
+async function main() {
+  const simconnect = await loadSimconnect();
+  while (true) {
+    try {
+      await runSession(simconnect);
+    } catch (error) {
+      console.error("MSFS indisponible :", error?.message || error);
+    }
+    console.log("Nouvelle tentative dans 4 secondes…");
+    await sleep(4000);
+  }
 }
 
 main().catch((error) => {

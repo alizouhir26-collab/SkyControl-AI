@@ -3,15 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AIRLINES } from "@/lib/airlines";
 import { AIRPORTS, POIS, airportOrFallback } from "@/lib/airports";
-import { announcementsForPhase, defaultPlan, specialAnnouncement } from "@/lib/announcements";
-import { playPaChime, pickVoice, speakText, startCabinAmbience, stopCabinAmbience, voiceLang } from "@/lib/audio";
+import { announcementsForPhase, defaultPlan, passengerAnnouncement, specialAnnouncement } from "@/lib/announcements";
+import { listVoices, pauseSpeech, playPaChime, resumeSpeech, setAmbienceLevel, speakLine, startCabinAmbience, stopCabinAmbience, stopSpeech } from "@/lib/audio";
+import { announcementStatusFr, boardingCall, serviceRatio } from "@/lib/cabinOps";
 import { SeatMap } from "@/components/SeatMap";
 import { localCrewReply } from "@/lib/crew";
 import { demoDurationSeconds, demoProgress, demoTelemetry, phaseAtDemoTime } from "@/lib/demo";
 import { formatMinutes, uid } from "@/lib/format";
 import { distanceNm } from "@/lib/geo";
 import { gradeLanding } from "@/lib/landing";
-import { clearLive, pushHistory, readHistory, saveLive, type HistoryItem } from "@/lib/liveStore";
+import { clearLive, pushHistory, readAudioPrefs, readHistory, readPlanPrefs, saveAudioPrefs, saveLive, savePlanPrefs, type HistoryItem } from "@/lib/liveStore";
 import {
   applyFlightStress,
   averageSatisfaction,
@@ -84,6 +85,15 @@ export function CabinApp() {
   const [track, setTrack] = useState<Array<{ lat: number; lon: number }>>([]);
   const [selectedPax, setSelectedPax] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(0.9);
+  const [voiceName, setVoiceName] = useState("");
+  const [voices, setVoices] = useState<string[]>([]);
+  const [callBell, setCallBell] = useState<{ seat: string; name: string } | null>(null);
+  const [serviceProgress, setServiceProgress] = useState(0);
+  const [boardingLabel, setBoardingLabel] = useState("Groupe 1 · priorité et affaires");
+  const [copied, setCopied] = useState(false);
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
 
   const elapsedRef = useRef(0);
@@ -97,9 +107,23 @@ export function CabinApp() {
   const lastVs = useRef(0);
   const planRef = useRef(plan);
   const weatherRef = useRef({ origin: weatherOrigin, dest: weatherDest });
+  const pausedRef = useRef(false);
+  const mutedRef = useRef(false);
+  const volumeRef = useRef(0.9);
+  const voiceRef = useRef("");
+  const callBellRef = useRef<{ seat: string; name: string } | null>(null);
+  const bellDone = useRef(false);
+  const boardingStarted = useRef(0);
+  const passengersRef = useRef<Passenger[]>([]);
 
   planRef.current = plan;
   weatherRef.current = { origin: weatherOrigin, dest: weatherDest };
+  pausedRef.current = paused;
+  mutedRef.current = muted;
+  volumeRef.current = volume;
+  voiceRef.current = voiceName;
+  callBellRef.current = callBell;
+  passengersRef.current = passengers;
 
   const satisfaction = useMemo(() => averageSatisfaction(passengers), [passengers]);
   const remainingNm = distanceNm(telemetry.lat, telemetry.lon, plan.destLat, plan.destLon);
@@ -113,10 +137,25 @@ export function CabinApp() {
 
   useEffect(() => {
     setHistory(readHistory());
-    if (typeof window !== "undefined" && window.speechSynthesis) {
-      window.speechSynthesis.getVoices();
-    }
+    const saved = readPlanPrefs<FlightPlan>();
+    if (saved?.flightNumber) setPlan({ ...defaultPlan(), ...saved, languages: saved.languages?.length ? saved.languages : ["fr"] });
+    const audio = readAudioPrefs();
+    setVolume(audio.volume);
+    setMuted(audio.muted);
+    setVoiceName(audio.voiceName);
+    const refreshVoices = () => setVoices(listVoices("fr").map((v) => v.name));
+    refreshVoices();
+    window.speechSynthesis?.addEventListener("voiceschanged", refreshVoices);
+    return () => window.speechSynthesis?.removeEventListener("voiceschanged", refreshVoices);
   }, []);
+
+  useEffect(() => {
+    savePlanPrefs(plan);
+  }, [plan]);
+
+  useEffect(() => {
+    saveAudioPrefs({ volume, muted, voiceName });
+  }, [volume, muted, voiceName]);
 
   useEffect(() => {
     void loadWeather(plan.originIcao, plan.destIcao);
@@ -161,19 +200,21 @@ export function CabinApp() {
   }
 
   function pump() {
-    if (speakingRef.current) return;
+    if (speakingRef.current || pausedRef.current) return;
     const next = queueRef.current.find((a) => a.status === "queued");
     if (!next) {
       setSpeaking(null);
+      setAmbienceLevel(0.035 * volumeRef.current);
       return;
     }
     speakingRef.current = true;
     next.status = "speaking";
     setSpeaking({ ...next });
     setAnnouncements((prev) => prev.map((a) => (a.id === next.id ? { ...a, status: "speaking" } : a)));
-    playPaChime();
-    const utter = typeof window !== "undefined" ? new SpeechSynthesisUtterance(next.text) : null;
+    setAmbienceLevel(0.008 * volumeRef.current);
+    if (!mutedRef.current) playPaChime(volumeRef.current);
     const finish = () => {
+      if (next.status !== "speaking") return;
       next.status = "done";
       speakingRef.current = false;
       setAnnouncements((prev) => prev.map((a) => (a.id === next.id ? { ...a, status: "done" } : a)));
@@ -182,16 +223,49 @@ export function CabinApp() {
       }
       pump();
     };
-    if (!utter || !window.speechSynthesis) {
-      window.setTimeout(finish, Math.min(8000, 1200 + next.text.length * 18));
-      return;
-    }
-    utter.lang = voiceLang(next.lang);
-    utter.voice = pickVoice(next.lang);
-    utter.rate = next.speaker === "captain" ? 0.96 : 1.02;
-    utter.onend = finish;
-    utter.onerror = finish;
-    window.setTimeout(() => window.speechSynthesis.speak(utter), 420);
+    window.setTimeout(() => {
+      if (next.status !== "speaking") return;
+      void speakLine({
+        text: next.text,
+        lang: next.lang,
+        speaker: next.speaker,
+        volume: volumeRef.current,
+        rate: next.speaker === "captain" ? 0.96 : 1.02,
+        voiceName: voiceRef.current,
+        muted: mutedRef.current,
+      }).then(finish);
+    }, mutedRef.current ? 80 : 420);
+  }
+
+  function skipAnnouncement() {
+    const current = queueRef.current.find((a) => a.status === "speaking");
+    stopSpeech();
+    if (!current) return;
+    current.status = "done";
+    speakingRef.current = false;
+    setAnnouncements((prev) => prev.map((a) => (a.id === current.id ? { ...a, status: "done" } : a)));
+    setSpeaking(null);
+    pump();
+  }
+
+  function togglePause() {
+    setPaused((prev) => {
+      const next = !prev;
+      pausedRef.current = next;
+      if (next) pauseSpeech();
+      else {
+        resumeSpeech();
+        if (!speakingRef.current) pump();
+      }
+      return next;
+    });
+  }
+
+  function answerBell() {
+    if (!callBellRef.current) return;
+    log("crew", `${planRef.current.crewName} répond à la sonnette du siège ${callBellRef.current.seat}.`);
+    setCallBell(null);
+    callBellRef.current = null;
   }
 
   function enterPhase(next: PhaseId) {
@@ -259,8 +333,16 @@ export function CabinApp() {
 
   function startFlight() {
     setError("");
-    window.speechSynthesis?.cancel();
+    stopSpeech();
     elapsedRef.current = 0;
+    boardingStarted.current = Date.now();
+    bellDone.current = false;
+    pausedRef.current = false;
+    setPaused(false);
+    setCallBell(null);
+    setServiceProgress(0);
+    setBoardingLabel("Groupe 1");
+    setCopied(false);
     phaseRef.current = "boarding";
     queueRef.current = [];
     speakingRef.current = false;
@@ -274,7 +356,7 @@ export function CabinApp() {
     setPhase("boarding");
     setTrack([{ lat: plan.originLat, lon: plan.originLon }]);
     setSelectedPax(null);
-    startCabinAmbience();
+    startCabinAmbience(0.035 * volumeRef.current);
     setAnnouncements([]);
     setEvents([]);
     setChat([]);
@@ -310,6 +392,7 @@ export function CabinApp() {
   useEffect(() => {
     if (!running || mode !== "demo") return;
     const id = window.setInterval(() => {
+      if (pausedRef.current) return;
       elapsedRef.current += 0.25 * speed;
       const tel = demoTelemetry(planRef.current, elapsedRef.current);
       setTelemetry(tel);
@@ -347,6 +430,29 @@ export function CabinApp() {
         landingArmed.current = false;
         setLanding(gradeLanding(tel.verticalSpeedFpm || -180));
       }
+
+      const boardingElapsed = (Date.now() - boardingStarted.current) / 1000;
+      const call = boardingCall(demoPhase, boardingElapsed);
+      setBoardingLabel(call.label);
+      const { phaseElapsed, phaseDuration } = phaseAtDemoTime(elapsedRef.current);
+      setServiceProgress(serviceRatio(demoPhase, phaseElapsed, phaseDuration, serviceDone.current));
+
+      if (demoPhase === "cruise" && !bellDone.current && !callBellRef.current) {
+        const cruiseStart = PHASE_ORDER.slice(0, PHASE_ORDER.indexOf("cruise")).reduce((s, p) => s + ({
+          boarding: 48, doors: 12, pushback: 14, taxi_out: 26, takeoff: 16, climb: 32,
+          cruise: 70, descent: 32, approach: 24, landing: 12, taxi_in: 20, arrival: 22,
+        }[p]), 0);
+        if (elapsedRef.current > cruiseStart + 18) {
+          bellDone.current = true;
+          const pax = passengersRef.current[Math.floor(passengersRef.current.length * 0.4)];
+          if (pax) {
+            const bell = { seat: pax.seat, name: pax.name };
+            callBellRef.current = bell;
+            setCallBell(bell);
+            log("passenger", `Sonnette au siège ${pax.seat} · ${pax.name}.`);
+          }
+        }
+      }
     }, 250);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -377,6 +483,19 @@ export function CabinApp() {
             enqueue(specialAnnouncement("poi", phaseRef.current, { ...ctx(), poiFr: poi.nameFr, poiEn: poi.name }));
           }
         }
+        const boardingElapsed = (Date.now() - boardingStarted.current) / 1000;
+        setBoardingLabel(boardingCall(phaseRef.current, boardingElapsed).label);
+        setServiceProgress(serviceRatio(phaseRef.current, boardingElapsed, 70, serviceDone.current));
+        if (phaseRef.current === "cruise" && !bellDone.current && !callBellRef.current) {
+          bellDone.current = true;
+          const pax = passengersRef.current[Math.floor(passengersRef.current.length * 0.4)];
+          if (pax) {
+            const bell = { seat: pax.seat, name: pax.name };
+            callBellRef.current = bell;
+            setCallBell(bell);
+            log("passenger", `Sonnette au siège ${pax.seat} · ${pax.name}.`);
+          }
+        }
       } catch {
         setMsfsConnected(false);
       }
@@ -403,18 +522,23 @@ export function CabinApp() {
       distanceRemainingNm: remainingNm,
       eteRemainingMin: finished
         ? 0
-        : telemetry.onGround && PHASE_ORDER.indexOf(phase) < PHASE_ORDER.indexOf("takeoff")
-          ? plan.eteMinutes
+          : telemetry.onGround && PHASE_ORDER.indexOf(phase) < PHASE_ORDER.indexOf("takeoff")
+          ? plan.eteMinutes + plan.delayMin
           : Math.max(0, Math.round(plan.eteMinutes * (remainingNm / Math.max(1, distanceNm(plan.originLat, plan.originLon, plan.destLat, plan.destLon))))),
       landing,
       summary,
       weatherOrigin,
       weatherDest,
       track,
+      paused,
+      muted,
+      serviceProgress,
+      boardingLabel,
+      callBell,
       updatedAt: Date.now(),
     };
     saveLive(live);
-  }, [running, finished, mode, plan, phase, telemetry, passengers, announcements, events, chat, satisfaction, progress, remainingNm, landing, summary, weatherOrigin, weatherDest, track]);
+  }, [running, finished, mode, plan, phase, telemetry, passengers, announcements, events, chat, satisfaction, progress, remainingNm, landing, summary, weatherOrigin, weatherDest, track, paused, muted, serviceProgress, boardingLabel, callBell]);
 
   async function importSimbrief() {
     setBusy(true);
@@ -472,10 +596,14 @@ export function CabinApp() {
       action = localCrewReply(message, plan, phaseRef.current);
     }
     setChat((c) => [...c, { id: uid("chat"), role: "crew", text: action.text, at: Date.now() }]);
-    speakText(action.text, "fr");
+    void speakLine({ text: action.text, lang: "fr", speaker: "crew", volume: volumeRef.current, voiceName: voiceRef.current, muted: mutedRef.current });
     log("crew", action.text);
     if (action.type === "announce") {
-      enqueue(specialAnnouncement(action.key, phase, ctx()));
+      if (action.key === "passenger") {
+        enqueue(passengerAnnouncement(action.pa || message, phase, plan));
+      } else if (action.key === "delay" || action.key === "turbulence" || action.key === "service") {
+        enqueue(specialAnnouncement(action.key, phase, ctx()));
+      }
       if (action.key === "service") {
         serviceDone.current = true;
         setPassengers((p) => applyFlightStress(p, { turbulence: false, hardTaxi: false, serviceDone: true }));
@@ -484,6 +612,7 @@ export function CabinApp() {
         setPassengers((p) => applyFlightStress(p, { turbulence: true, hardTaxi: false, serviceDone: serviceDone.current }));
       }
     }
+    if (includesBell(message)) answerBell();
     if (action.type === "cancel") {
       queueRef.current = queueRef.current.map((a) =>
         a.status === "queued" && a.title.toLowerCase().includes("service") ? { ...a, status: "cancelled" } : a,
@@ -494,6 +623,28 @@ export function CabinApp() {
     }
     if (message.toLowerCase().includes("minimal") || message.toLowerCase().includes("discret")) setMinimal(true);
   }
+
+  function includesBell(message: string) {
+    const text = message.toLowerCase();
+    return text.includes("sonnette") || text.includes("appel") || text.includes("call bell");
+  }
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (!running) return;
+      if (event.code === "Space") {
+        event.preventDefault();
+        togglePause();
+      }
+      if (event.key === "m" || event.key === "M") setMuted((v) => !v);
+      if (event.key === "s" || event.key === "S") skipAnnouncement();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running]);
 
   function applyPreset(code: string, flightNumber: string) {
     const preset = AIRLINES.find((a) => a.code === code && a.flightNumber === flightNumber);
@@ -701,6 +852,27 @@ export function CabinApp() {
             </div>
             <p>{landing?.feedback}</p>
             <p className="muted">{summary}</p>
+            <div className="scoreline">
+              <div><b>{serviceProgress}%</b><div className="muted">Service</div></div>
+              <div><b>{passengers.filter((p) => p.mood === "anxieux" || p.mood === "inquiet").length}</b><div className="muted">Encore inquiets</div></div>
+              <div><b>{announcements.filter((a) => a.status === "done").length}</b><div className="muted">Annonces diffusées</div></div>
+            </div>
+            <div className="controls">
+              <button className="primary" type="button" onClick={() => {
+                const text = [
+                  `${plan.airlineCode} ${plan.flightNumber} ${plan.originCity} → ${plan.destCity}`,
+                  `Satisfaction ${satisfaction}/100`,
+                  landing?.feedback || "",
+                  summary || "",
+                ].join("\n");
+                void navigator.clipboard?.writeText(text).then(() => setCopied(true));
+              }}>{copied ? "Débrief copié" : "Copier le débrief"}</button>
+            </div>
+            <div className="history">
+              {events.filter((e) => e.kind === "passenger" || e.kind === "landing" || e.kind === "crew").slice(-6).map((e) => (
+                <article key={e.id}>{e.text}</article>
+              ))}
+            </div>
           </section>
         ) : null}
         <section className="grid live">
@@ -725,7 +897,23 @@ export function CabinApp() {
               {" · "}{Math.round(progress * 100)}%
             </p>
             <div className="bar" style={{ marginTop: 8 }}><i style={{ width: `${Math.round(progress * 100)}%` }} /></div>
+            <p className="muted">{boardingLabel}{paused ? " · en pause" : ""}{muted ? " · muet" : ""}</p>
+            <div className="service-line">
+              <span>Service cabine</span>
+              <b>{serviceProgress}%</b>
+            </div>
+            <div className="bar"><i style={{ width: `${serviceProgress}%` }} /></div>
+            {callBell ? (
+              <div className="bell">
+                <b>Sonnette {callBell.seat}</b>
+                <span>{callBell.name}</span>
+                <button className="primary" type="button" onClick={answerBell}>Répondre</button>
+              </div>
+            ) : null}
             <div className="controls">
+              <button className="ghost" type="button" onClick={togglePause} disabled={finished}>{paused ? "Reprendre" : "Pause"}</button>
+              <button className="ghost" type="button" onClick={() => setMuted((v) => !v)}>{muted ? "Son" : "Muet"}</button>
+              <button className="ghost" type="button" onClick={skipAnnouncement} disabled={finished}>Passer</button>
               <button className="ghost" type="button" onClick={() => jumpPhase(-1)}>Phase −</button>
               <button className="ghost" type="button" onClick={() => jumpPhase(1)}>Phase +</button>
               <button className="ghost" type="button" onClick={() => {
@@ -734,8 +922,10 @@ export function CabinApp() {
                 setSpeaking(null);
                 queueRef.current = [];
                 speakingRef.current = false;
-                window.speechSynthesis?.cancel();
+                stopSpeech();
                 stopCabinAmbience();
+                setPaused(false);
+                setCallBell(null);
                 clearLive();
               }}>Nouveau vol</button>
             </div>
@@ -744,20 +934,32 @@ export function CabinApp() {
 
           <section className="panel">
             <h2>Annonces cabine</h2>
+            <div className="audio-deck">
+              <label>Volume
+                <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />
+              </label>
+              <label>Voix
+                <select value={voiceName} onChange={(e) => setVoiceName(e.target.value)}>
+                  <option value="">Voix du navigateur</option>
+                  {voices.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </label>
+              <p className="muted">Espace : pause · M : muet · S : passer l&apos;annonce</p>
+            </div>
             <div className="now">
               {speaking ? (
                 <>
-                  <small>{speaking.speaker === "captain" ? "COMMANDANT" : "CABINE"} · {speaking.lang.toUpperCase()}</small>
+                  <small>{speaking.speaker === "captain" ? "COMMANDANT" : "CABINE"} · {speaking.lang.toUpperCase()} · {announcementStatusFr(speaking.status)}</small>
                   <p>{speaking.text}</p>
                 </>
               ) : (
-                <p className="muted">{finished ? "Vol terminé." : "En attente de la prochaine annonce…"}</p>
+                <p className="muted">{finished ? "Vol terminé." : paused ? "Annonces en pause." : "En attente de la prochaine annonce…"}</p>
               )}
             </div>
             <div className="transcript">
               {announcements.filter((a) => a.status !== "cancelled").map((a) => (
                 <article key={a.id} className={`bubble ${a.speaker}`}>
-                  <small>{a.title} · {a.lang.toUpperCase()} · {a.status}</small>
+                  <small>{a.title} · {a.lang.toUpperCase()} · {announcementStatusFr(a.status)}</small>
                   <div>{a.text}</div>
                 </article>
               ))}
@@ -792,7 +994,7 @@ export function CabinApp() {
             </form>
             {error ? <p className="error">{error}</p> : null}
             <h3 style={{ marginTop: 16 }}>Plan cabine</h3>
-            <SeatMap passengers={passengers} selectedId={selectedPax} onSelect={setSelectedPax} />
+            <SeatMap passengers={passengers} selectedId={selectedPax} onSelect={setSelectedPax} callSeat={callBell?.seat || null} />
             {selected ? (
               <div className="pax-detail">
                 <b>{selected.name}</b> · {selected.seat} · {selected.cabin}

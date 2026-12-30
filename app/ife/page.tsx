@@ -5,11 +5,20 @@ import { WorldMap } from "@/components/WorldMap";
 import { readLive } from "@/lib/liveStore";
 import type { LiveState } from "@/lib/types";
 
-function lastCaption(live: LiveState): string {
+function lastCaption(live: LiveState): { title: string; text: string } {
   const preferred = live.plan.languages[0] || "fr";
-  const done = live.announcements.filter((a) => a.status === "done");
-  const match = [...done].reverse().find((a) => a.lang === preferred) || done[done.length - 1];
-  return match?.text || "La carte suit le vol en cours.";
+  const liveOnes = live.announcements.filter((a) => a.status === "done" || a.status === "speaking");
+  const match = [...liveOnes].reverse().find((a) => a.lang === preferred) || liveOnes[liveOnes.length - 1];
+  const text = match?.text || "La carte suit le vol en cours.";
+  return {
+    title: match?.title || "Carte de vol",
+    text: text.length > 168 ? `${text.slice(0, 165)}…` : text,
+  };
+}
+
+function etaClock(minutes: number): string {
+  const at = new Date(Date.now() + Math.max(0, minutes) * 60_000);
+  return at.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 }
 
 export default function IfePage() {
@@ -28,6 +37,7 @@ export default function IfePage() {
   }, []);
 
   const active = Boolean(live && (live.running || live.finished));
+  const caption = active && live ? lastCaption(live) : null;
 
   return (
     <main className="ife">
@@ -41,8 +51,10 @@ export default function IfePage() {
             <>
               <span>{Math.round(live.telemetry.altitudeFt)} ft</span>
               <span>{Math.round(live.telemetry.groundSpeedKt)} kt</span>
+              <span>Cap {Math.round(live.telemetry.heading)}°</span>
               <span>{Math.round(live.distanceRemainingNm)} NM</span>
               <span>{Math.round(live.eteRemainingMin)} min</span>
+              <span>ETA {live.finished ? "—" : etaClock(live.eteRemainingMin)}</span>
               <span>{live.weatherDest?.tempC != null ? `${Math.round(live.weatherDest.tempC)}°` : "—"}</span>
             </>
           ) : (
@@ -59,14 +71,24 @@ export default function IfePage() {
             plane={{ lat: live.telemetry.lat, lon: live.telemetry.lon }}
             track={live.track || []}
             follow={follow}
-            originLabel={live.plan.originIcao}
-            destLabel={live.plan.destIcao}
+            heading={live.telemetry.heading}
+            originLabel={`${live.plan.originIcao} · ${live.plan.originCity}`}
+            destLabel={`${live.plan.destIcao} · ${live.plan.destCity}`}
           />
         ) : (
           <p className="map-empty">En attente du vol.</p>
         )}
       </div>
-      <p className="ife-caption">{active && live ? lastCaption(live) : "Aucun vol en cours."}</p>
+      <div className="ife-caption">
+        {caption ? (
+          <>
+            <small>{caption.title}</small>
+            <p>{caption.text}</p>
+          </>
+        ) : (
+          <p>Aucun vol en cours.</p>
+        )}
+      </div>
     </main>
   );
 }

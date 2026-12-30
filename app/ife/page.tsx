@@ -12,7 +12,7 @@ function lastCaption(live: LiveState): { title: string; text: string } {
   const text = match?.text || "La carte suit le vol en cours.";
   return {
     title: match?.title || "Carte de vol",
-    text: text.length > 168 ? `${text.slice(0, 165)}…` : text,
+    text,
   };
 }
 

@@ -80,7 +80,7 @@ export function WorldMap({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const view = viewFor([origin, dest, plane], follow ? plane : null);
-      ctx.fillStyle = "#07141d";
+      ctx.fillStyle = "#081018";
       ctx.fillRect(0, 0, w, h);
 
       ctx.strokeStyle = "rgba(126, 200, 195, 0.08)";
@@ -102,8 +102,8 @@ export function WorldMap({
         ctx.stroke();
       }
 
-      ctx.fillStyle = "#163445";
-      ctx.strokeStyle = "rgba(212, 180, 131, 0.28)";
+      ctx.fillStyle = "#1b3d4c";
+      ctx.strokeStyle = "rgba(212, 180, 131, 0.34)";
       for (const ring of land.polygons) {
         ctx.beginPath();
         ring.forEach((pt, i) => {

@@ -27,8 +27,11 @@ export default function CompanionPage() {
   return (
     <main className="companion">
       <div className="brand">
-        <strong>SKYCONTROL</strong>
-        <span>Compagnon de vol</span>
+        <span className="brand-mark">S</span>
+        <div>
+          <strong>SKYCONTROL</strong>
+          <span>Compagnon de vol</span>
+        </div>
       </div>
       {!active || !live ? (
         <section className="panel" style={{ marginTop: 16 }}>
@@ -37,7 +40,7 @@ export default function CompanionPage() {
         </section>
       ) : (
         <>
-          <section className="panel" style={{ marginTop: 16 }}>
+          <section className="companion-hero">
             <h2>{live.plan.airlineCode} {live.plan.flightNumber}</h2>
             <p>{live.plan.originCity} → {live.plan.destCity}</p>
             <p className="muted">{PHASE_LABEL_FR[live.phase]} · porte {live.plan.gate}</p>

@@ -5,8 +5,11 @@ export default function HomePage() {
     <main className="landing">
       <header className="landing-nav">
         <div className="brand">
-          <strong>SKYCONTROL</strong>
-          <span>Cabin</span>
+          <span className="brand-mark">S</span>
+          <div>
+            <strong>SKYCONTROL</strong>
+            <span>Cabin</span>
+          </div>
         </div>
         <nav className="nav">
           <a href="#produit">Produit</a>
@@ -16,32 +19,48 @@ export default function HomePage() {
       </header>
 
       <section className="hero">
-        <p className="eyebrow">Microsoft Flight Simulator 2024</p>
-        <h1>La cabine qui réagit à votre façon de voler.</h1>
-        <p className="lead">
-          SkyControl transforme chaque rotation en vol de ligne : annonces commandant et cabine,
-          passagers avec leur propre histoire, écrans de porte, carte IFE et débrief d&apos;atterrissage.
-        </p>
-        <div className="controls">
-          <Link className="primary" href="/console">Préparer un vol</Link>
-          <a className="ghost" href="/ife" target="_blank" rel="noreferrer">Voir la carte IFE</a>
+        <div>
+          <p className="eyebrow">Microsoft Flight Simulator 2024</p>
+          <h1>La cabine qui réagit à votre façon de voler.</h1>
+          <p className="lead">
+            SkyControl transforme chaque rotation en vol de ligne : annonces commandant et cabine,
+            passagers avec leur propre histoire, écrans de porte, carte IFE et débrief d&apos;atterrissage.
+          </p>
+          <div className="controls">
+            <Link className="primary" href="/console">Préparer un vol</Link>
+            <a className="ghost" href="/ife" target="_blank" rel="noreferrer">Voir la carte IFE</a>
+          </div>
         </div>
-        <div className="hero-strip">
-          <article><b>12</b><span>phases de vol suivies</span></article>
-          <article><b>4</b><span>langues d&apos;annonce</span></article>
-          <article><b>3</b><span>écrans cabine séparés</span></article>
-          <article><b>MSFS</b><span>pont SimConnect 2024</span></article>
-        </div>
+        <aside className="hero-card" aria-label="Exemple de vol">
+          <small>Vol du jour</small>
+          <b>AT 810</b>
+          <div className="hero-route">
+            <div><span>DÉPART</span><strong>CMN</strong></div>
+            <div><span>ARRIVÉE</span><strong>RAK</strong></div>
+          </div>
+          <div className="hero-line" />
+          <div className="hero-meta">
+            <span>Casablanca → Marrakech</span>
+            <span>Porte B12</span>
+          </div>
+        </aside>
       </section>
 
-      <section id="produit" className="feature-grid">
+      <div className="hero-strip">
+        <article><b>12</b><span>phases de vol suivies</span></article>
+        <article><b>4</b><span>langues d&apos;annonce</span></article>
+        <article><b>3</b><span>écrans cabine séparés</span></article>
+        <article><b>MSFS</b><span>pont SimConnect 2024</span></article>
+      </div>
+
+      <section id="produit" className="feature-grid" style={{ marginTop: 28 }}>
         <article>
           <h2>Dispatch</h2>
           <p>Compagnie, porte, retard, langues, services et import SimBrief. La préparation est mémorisée pour le vol suivant.</p>
         </article>
         <article>
           <h2>Cabine vivante</h2>
-          <p>Sièges, sonnettes, groupes d'embarquement et service. Le roulage, les turbulences et le toucher changent l'humeur de la cabine.</p>
+          <p>Sièges, sonnettes, groupes d&apos;embarquement et service. Le roulage, les turbulences et le toucher changent l&apos;humeur de la cabine.</p>
         </article>
         <article>
           <h2>Parler à l&apos;équipage</h2>
@@ -54,7 +73,9 @@ export default function HomePage() {
       </section>
 
       <section id="ecrans" className="screens">
+        <p className="eyebrow">Écrans</p>
         <h2>Trois écrans, un seul vol</h2>
+        <p className="section-kicker">La porte, la carte et le téléphone suivent la même cabine.</p>
         <div className="feature-grid">
           <article>
             <h3>Porte d&apos;embarquement</h3>

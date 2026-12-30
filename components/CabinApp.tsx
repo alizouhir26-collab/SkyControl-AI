@@ -735,8 +735,11 @@ export function CabinApp() {
     <main className="app">
       <header className="topbar">
         <div className="brand">
-          <strong>SKYCONTROL</strong>
-          <span>Console cabine</span>
+          <span className="brand-mark">S</span>
+          <div>
+            <strong>SKYCONTROL</strong>
+            <span>Console cabine</span>
+          </div>
         </div>
         <nav className="nav">
           <a href="/">Accueil</a>
